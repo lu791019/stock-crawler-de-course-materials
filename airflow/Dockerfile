@@ -1,6 +1,11 @@
 # 使用 Ubuntu 24.04 作為基礎映像檔（自帶 Python 3.12）
 FROM ubuntu:24.04
 
+# 新增：避免 apt 安裝時停下來等待輸入
+ENV DEBIAN_FRONTEND=noninteractive
+# 新增：改用台灣鏡像站（Ubuntu 官方伺服器連不上）
+RUN sed -i 's|http://archive.ubuntu.com|http://tw.archive.ubuntu.com|g; s|http://security.ubuntu.com|http://tw.archive.ubuntu.com|g' /etc/apt/sources.list.d/ubuntu.sources
+
 RUN apt-get update && \
     apt-get install -y python3 python3-pip python3-venv curl gnupg ca-certificates && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
