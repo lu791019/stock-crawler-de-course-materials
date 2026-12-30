@@ -671,9 +671,11 @@ plan 會列出一項修改，把 port 改回設定檔的內容；沒有細看就
 
 | 症狀 | 原因 | 處理 |
 |------|------|------|
+| macOS 安裝時出現 `Your Command Line Tools are below the minimum supported version` | Xcode Command Line Tools 版本太舊，Homebrew 不繼續安裝 | 「系統設定 → 一般 → 軟體更新」更新 Command Line Tools，再執行一次 `brew install` |
 | `could not find default credentials` | 沒做 A-2 的登入 | `gcloud auth application-default login` |
 | 403，提示缺少 `compute.` 開頭的權限 | `GOOGLE_APPLICATION_CREDENTIALS` 指向第 15 章的服務帳戶金鑰 | `unset GOOGLE_APPLICATION_CREDENTIALS` 後重跑 |
 | 403，提示 API 沒有啟用 | 這個專案沒啟用 Compute Engine API | `gcloud services enable compute.googleapis.com`，等一分鐘再跑 |
+| 建 VM 或防火牆時提示 `requires billing to be enabled` | 專案沒有連結帳單帳戶，或帳單已停用 | Console 的「帳單」頁面連結帳單帳戶，等幾分鐘再跑 |
 | 409 `Already Exists` | 雲端上已有同名資源，但 state 沒有記錄 | 換名稱，或照〈補充〉用 `import` 登記 |
 | `Instance cannot be destroyed` | 資源設了 `prevent_destroy` | 確定要刪，先拿掉 `lifecycle` 區塊再執行 |
 | 執行後要求輸入 `var.project_id` | 沒有 `terraform.tfvars`，或檔名不同 | 補上檔案；其他檔名要加 `-var-file` |
