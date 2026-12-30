@@ -6,10 +6,11 @@
 |------|------|---------|
 | `create-vm.sh` | 建立課程主力 VM（e2-standard-2） | 第 14 章 Part F |
 | `update-api.sh` | API 一鍵換版：build → tag → push → deploy 上 Cloud Run | 第 17 章的腳本化；第 18 章 CI/CD 的 CD 段 |
+| `terraform/` | 練習用的資料集、VM 與防火牆規則，Terraform 完成版 | 補充M |
 
 ## 為什麼要把指令存成腳本
 
-第 14 章起你在終端機敲的每條 gcloud 指令，這裡都能重放——這就是 **Infrastructure as Code 的起點**：環境不是「手動點出來的」，而是「一份可以重跑、可以 code review、可以進 git 的描述」。業界的完整版是 Terraform；概念跟這裡一樣，只是描述格式從 shell 腳本換成宣告式設定檔。
+第 14 章起你在終端機敲的每條 gcloud 指令，這裡都能重放——這就是 **Infrastructure as Code 的起點**：環境不是「手動點出來的」，而是「一份可以重跑、可以 code review、可以進 git 的描述」。業界的完整版是 Terraform，描述格式從 shell 腳本換成宣告式設定檔，作法見補充M。
 
 ## 使用方式
 

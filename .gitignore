@@ -12,3 +12,9 @@ build/output/
 airflow/logs/
 課程手冊/新版備份/
 課程手冊/舊版備份/
+
+# Terraform：狀態檔與變數值不進 git（.terraform.lock.hcl 要進）
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
