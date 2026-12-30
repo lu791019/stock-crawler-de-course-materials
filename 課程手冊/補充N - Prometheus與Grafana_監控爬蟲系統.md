@@ -456,6 +456,8 @@ Grafana 啟動時會讀這個資料夾，把資料來源建好，這個機制叫
 5. 右側 **Panel options** 的 **Title** 填 `佇列堆積數`
 6. 按右上角 **Save**，Dashboard 命名為 `我的爬蟲監控`
 
+![Panel 編輯畫面：左下是查詢，Legend 設為佇列名稱；右側是 Panel options](images/chN/panel-editor.png)
+
 > Grafana 每次改版，按鈕的位置與名稱會調整。本章依 compose 檔指定的 13.4 版撰寫；找不到按鈕時，先確認版本是否相同。
 
 右上角把時間範圍設成 **Last 15 minutes**，自動更新設成 **15s**，再送一次任務：
@@ -555,6 +557,10 @@ uv run crawler/producer_monitoring_demo.py 60
 | 停掉 worker 後 | `twse` 的 worker 數變成 0 | Normal |
 | 送出任務後 | 佇列堆積數升到 60，不下降 | Normal → **Pending** |
 | 再過約 1 分鐘 | 維持 60；每分鐘完成數降到 0 | **Firing** |
+
+點進規則的 **Instances** 分頁，兩條佇列的狀態分開列出：
+
+![規則是 Firing；twse 是 Alerting，tpex 是 Normal](images/chN/alert-firing.png)
 
 **E-4 恢復**
 
