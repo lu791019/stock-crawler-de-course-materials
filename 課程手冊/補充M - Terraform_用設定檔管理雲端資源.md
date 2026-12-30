@@ -18,9 +18,10 @@
 
 1. 說得出「指令式」（gcloud）與「宣告式」（Terraform）的差別
 2. 寫出 `provider`、`resource`、`variable`、`output` 四種區塊
-3. 跑完 `init → plan → apply → destroy`，並在按下 yes 之前讀懂 plan
+3. 跑完 `init → validate → plan → apply → destroy`，並在按下 yes 之前讀懂 plan
 4. 說得出 state（狀態檔）記了什麼、為什麼不能進 git
 5. 把第 14 章建 VM 的 `gcloud` 指令逐項對應到 Terraform 設定
+6. 用 `for_each` 一次建多個同類資源，用 `prevent_destroy` 擋下誤刪
 
 ## 先搞懂
 
@@ -182,7 +183,22 @@ terraform init
 | `.terraform/` | 下載回來的 provider 程式 | 不進 |
 | `.terraform.lock.hcl` | 實際使用的 provider 版本 | 要進，作用跟 `uv.lock` 相同 |
 
-**B-3 plan：先看會發生什麼**
+**B-3 fmt 與 validate：先檢查寫法**
+
+```bash
+terraform fmt         # 自動排版，印出有改動的檔名
+terraform validate    # Success! The configuration is valid.
+```
+
+| 指令 | 檢查什麼 | 會連線到 GCP 嗎 |
+|------|---------|----------------|
+| `fmt` | 縮排與對齊 | 不會 |
+| `validate` | 語法、參數名稱、型別 | 不會 |
+| `plan` | 設定檔與現況的差異 | 會 |
+
+少了大括號、參數名稱打錯，`validate` 幾秒內就會指出檔名與行數。參數**值**是否有效（例如不存在的機型）它看不出來，有些要到 `apply` 時由 GCP 回報。
+
+**B-4 plan：先看會發生什麼**
 
 ```bash
 terraform plan
@@ -211,7 +227,7 @@ Plan: 1 to add, 0 to change, 0 to destroy.
 | `-` | 刪除 |
 | `-/+` | **先刪除再重建**，資源裡的內容會消失 |
 
-**B-4 apply：套用**
+**B-5 apply：套用**
 
 ```bash
 terraform apply
@@ -224,7 +240,7 @@ bq ls                  # 清單裡有 tf_lab
 terraform state list   # google_bigquery_dataset.lab
 ```
 
-**B-5 再跑一次 apply**
+**B-6 再跑一次 apply**
 
 ```bash
 terraform apply
@@ -436,22 +452,96 @@ terraform state show google_compute_instance.lab
 *.tfvars
 ```
 
+### Part G：一次建多個，以及防止誤刪
+
+**G-1 `for_each`：同類資源不要複製貼上**
+
+第 15 章的倉儲有 raw、stage、app 三層，每層一個資料集。逐一寫就是三個幾乎相同的區塊，要改位置得改三次。用 `for_each` 只寫一次，`main.tf` 接在最後面：
+
+```hcl
+resource "google_bigquery_dataset" "layer" {
+  for_each = toset(["stage", "app"])
+
+  dataset_id = "tf_lab_${each.key}"
+  location   = "asia-east1"
+}
+```
+
+- `toset([...])` 把清單轉成集合，清單裡有幾項就建幾個
+- `each.key` 是目前這一項的值，`${...}` 把它放進字串，得到 `tf_lab_stage` 與 `tf_lab_app`
+
+```bash
+terraform plan     # Plan: 2 to add, 0 to change, 0 to destroy.
+terraform apply
+terraform state list
+# google_bigquery_dataset.lab
+# google_bigquery_dataset.layer["app"]
+# google_bigquery_dataset.layer["stage"]
+# google_compute_firewall.lab_web
+# google_compute_instance.lab
+```
+
+state 用名稱記住每一個，所以從清單拿掉 `"app"`，plan 只會刪除 `tf_lab_app`，另一個不受影響。
+
+**G-2 `prevent_destroy`：重要的資源不准刪**
+
+在 `google_bigquery_dataset.lab` 的區塊裡加上 `lifecycle`：
+
+```hcl
+resource "google_bigquery_dataset" "lab" {
+  dataset_id  = "tf_lab"
+  location    = "asia-east1"
+  description = "Terraform 練習用"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+```
+
+執行 `terraform plan -destroy`，它只列出刪除計畫、不會執行。這次會得到錯誤：
+
+```
+Error: Instance cannot be destroyed
+```
+
+把 `location` 改掉造成的「先刪除再重建」也會被擋下。正式環境的資料庫、存放原始資料的資料集適合加上這個設定。
+
+它的限制是：**保護寫在區塊裡，整個區塊刪掉，保護也跟著消失**，下一次 `apply` 就會刪除資源。所以設定檔的改動仍然要看過 plan。
+
+看完把 `lifecycle` 區塊拿掉，否則收工的 `destroy` 會失敗。
+
 ## 收工：全部刪除
 
 ```bash
 terraform destroy
 ```
 
-它會列出要刪除的項目。**確認清單只有三個 `tf_lab`／`tf-lab` 開頭的資源**，再輸入 `yes`。最後一行是 `Destroy complete! Resources: 3 destroyed.`
+它會列出要刪除的項目。**確認清單只有五個 `tf_lab`／`tf-lab` 開頭的資源**，再輸入 `yes`。最後一行是 `Destroy complete! Resources: 5 destroyed.`
 
 ```bash
 gcloud compute instances list    # 沒有 tf-lab-vm
-bq ls                            # 沒有 tf_lab
+bq ls                            # 沒有 tf_lab 開頭的資料集
 ```
 
 `destroy` 只會刪除 state 裡記錄的資源，第 14 章用 `gcloud` 建的 `stock-crawler-vm` 不在其中，不受影響。
 
 設定檔還留著，下次 `terraform apply` 就能建出同樣的一組。跟第 14 章的 `stop` 不同，`destroy` 連磁碟一起刪除，VM 裡的檔案不會保留。
+
+## 補充：課程用過的其他服務，對應到哪個資源
+
+第 14～17 章與補充H 建過的東西，都有對應的 Terraform 資源。寫法跟本章相同：到 [Google Provider 文件](https://registry.terraform.io/providers/hashicorp/google/latest/docs)搜尋資源名稱，從頁面上的 Example Usage 開始改。
+
+| 課程裡建過的 | Terraform 資源 | 注意 |
+|-------------|---------------|------|
+| 服務帳戶（第 14 章） | `google_service_account` | 只建立帳戶，不包含權限 |
+| 專案權限（第 14 章） | `google_project_iam_member` | 用 `_member`，一次加一筆。`_policy` 會覆蓋整個專案的權限，可能把自己也移除 |
+| BigQuery 資料表（第 15 章） | `google_bigquery_table` | 可以管表的結構，不管裡面的資料 |
+| Cloud SQL（第 16 章） | `google_sql_database_instance` | 建立要數分鐘，會計費。預設開啟刪除保護 |
+| Secret Manager（第 16 章） | `google_secret_manager_secret` | 只用它建「容器」。密碼內容另外用 `gcloud` 存，才不會進 state |
+| Cloud Run（補充H） | `google_cloud_run_v2_service` | image 要先推上倉庫 |
+
+文件頁面固定分三段：**Example Usage** 是可以直接改的範例，**Argument Reference** 是你可以設定的參數（標示 Required 的必填），**Attributes Reference** 是建立後才知道的值，例如外部 IP。
 
 ## 補充：已經用 gcloud 建好的資源，怎麼交給 Terraform
 
@@ -503,21 +593,30 @@ terraform plan
 - [ ] 連續跑兩次 `terraform apply`，第二次顯示 `No changes`
 - [ ] 說得出 `~` 與 `-/+` 的差別，以及看到 `forces replacement` 該怎麼做
 - [ ] `terraform output vm_external_ip` 的值與 `gcloud compute instances list` 一致
+- [ ] `for_each` 的清單拿掉一項，plan 只刪除那一項
 - [ ] 說得出 `terraform.tfstate` 為什麼不進 git，`.terraform.lock.hcl` 為什麼要進
 - [ ] `terraform destroy` 之後，VM 與資料集清單裡都沒有 `tf-lab`／`tf_lab`
 
 ## 想一想
 
-1. repo 裡的 `gcp/create-vm.sh` 也能重跑、也能進 git。它跟本章的設定檔差在哪？連續執行兩次各會發生什麼？
-2. 組員在 Console 上幫 `tf-lab-web` 多開了一個 port，沒有告訴任何人。下一次有人跑 `terraform apply` 會發生什麼？你們要怎麼約定才不會互相蓋掉？
-3. 爬蟲每天寫進 `raw` 的資料，適合用 Terraform 管理嗎？「資料集」與「資料集裡的資料」差在哪？
+**Q1：repo 裡的 `gcp/create-vm.sh` 也能重跑、也能進 git。它跟本章的設定檔差在哪？**
+
+腳本記錄的是動作。連續執行兩次，第二次會因為 VM 已存在而報錯；把機型改掉再執行，得到的還是「已存在」，不會去修改原本那台。設定檔記錄的是結果：第二次執行顯示 `No changes`，改了機型就列出差異。另外，腳本不知道怎麼收掉它建立的東西，Terraform 有 state，一條 `destroy` 就能完成。
+
+**Q2：組員在 Console 上幫 `tf-lab-web` 多開了一個 port，沒有告訴任何人。下一次有人跑 `terraform apply` 會發生什麼？**
+
+plan 會列出一項修改，把 port 改回設定檔的內容；沒有細看就輸入 `yes`，組員開的 port 會被關掉。這就是 C-3 的設定飄移。團隊要先約定：Terraform 管的資源只從設定檔改，Console 只用來看。緊急狀況在 Console 改了，事後要補進設定檔。
+
+**Q3：爬蟲每天寫進 `raw` 的資料，適合用 Terraform 管理嗎？**
+
+不適合。Terraform 管的是「有這個資料集、有這張表」，屬於很少變動的結構。每天增加的資料列由爬蟲與 Airflow 負責。判斷方式是看變動的頻率與來源：人決定、偶爾改的，放設定檔；程式產生、每天變的，不放。
 
 ## 練習
 
 練習 1、2 要先 `terraform apply` 把資源建回來。
 
 1. 把 `machine_type` 改成 `e2-medium`，只跑 `plan`，看它是 `~` 還是 `-/+`。實際套用會遇到什麼限制？查文件中的 `allow_stopping_for_update`
-2. 加一個 `google_bigquery_dataset`，代號 `lab_stage`、名稱 `tf_lab_stage`，套用後用 `bq ls` 驗證
+2. 在 `for_each` 的清單加上 `"mart"`，套用後用 `bq ls` 驗證；再從清單拿掉它，確認 plan 只刪除這一個
 3. 把 Part E 的設定改成能完整取代 `gcp/create-vm.sh`（名稱、機型、標籤都對上），只跑 `plan` 核對輸出
 
 做完再執行一次 `terraform destroy`。
@@ -530,6 +629,7 @@ terraform plan
 | 403，提示缺少 `compute.` 開頭的權限 | `GOOGLE_APPLICATION_CREDENTIALS` 指向第 15 章的服務帳戶金鑰 | `unset GOOGLE_APPLICATION_CREDENTIALS` 後重跑 |
 | 403，提示 API 沒有啟用 | 這個專案沒啟用 Compute Engine API | `gcloud services enable compute.googleapis.com`，等一分鐘再跑 |
 | 409 `Already Exists` | 雲端上已有同名資源，但 state 沒有記錄 | 換名稱，或照〈補充〉用 `import` 登記 |
+| `Instance cannot be destroyed` | 資源設了 `prevent_destroy` | 確定要刪，先拿掉 `lifecycle` 區塊再執行 |
 | 執行後要求輸入 `var.project_id` | 沒有 `terraform.tfvars`，或檔名不同 | 補上檔案；其他檔名要加 `-var-file` |
 | `Error acquiring the state lock` | 另一個 `terraform` 還在執行 | 等它跑完；確認沒有人在用，才考慮 `terraform force-unlock` |
 | 瀏覽器連不上 `http://{VM外部IP}:8080` | VM 上沒有服務在聽 8080，本章只開了防火牆 | 正常。要看到畫面，照第 14 章 Part G 起 nginx |
@@ -538,8 +638,9 @@ terraform plan
 ## 本章總結
 
 - gcloud 描述動作，Terraform 描述結果；同一份設定檔套用幾次，結果都相同
-- 固定流程是 `init → plan → apply`，按下 yes 之前先看有沒有 `-` 與 `-/+`
+- 固定流程是 `init → validate → plan → apply`，按下 yes 之前先看有沒有 `-` 與 `-/+`
 - state 記錄哪些資源歸 Terraform 管，不進 git、不手動改；團隊共用時放 Cloud Storage
+- 同類資源用 `for_each`；不能誤刪的資源加 `prevent_destroy`
 - 資源之間用引用連起來，建立順序由引用關係決定
 - 用 `gcloud` 建的資源不受影響；要納入管理，用 `import` 而不是重建
 

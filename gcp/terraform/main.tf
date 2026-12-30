@@ -37,3 +37,10 @@ resource "google_compute_instance" "lab" {
     scopes = ["cloud-platform"]
   }
 }
+
+resource "google_bigquery_dataset" "layer" {
+  for_each = toset(["stage", "app"])
+
+  dataset_id = "tf_lab_${each.key}"
+  location   = "asia-east1"
+}
