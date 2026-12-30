@@ -194,7 +194,11 @@ docker compose -f docker-compose-local.yml up -d --build rabbitmq flower mysql p
 docker logs crawler_twse 2>&1 | grep ready
 ```
 
-> 電腦記憶體夠的話，改用第 13 章的 `docker-compose-all.yml` 也可以，後面的步驟相同。
+沒有輸出的話，等半分鐘再執行一次：容器啟動之後，worker 還要載入程式並連上 RabbitMQ 才會印出 `ready`。
+
+> **記憶體**：爬蟲加監控共十個容器，Docker 至少分 4 GB。Mac 與 Windows 在 Docker Desktop 的 **Settings → Resources** 查看；分配太少時，Grafana 的頁面會長時間停在 Loading。
+>
+> 記憶體有 8 GB 以上，改用第 13 章的 `docker-compose-all.yml` 也可以，後面的步驟相同。
 
 **A-2 看懂 compose 的第一段**
 
@@ -440,16 +444,19 @@ Grafana 啟動時會讀這個資料夾，把資料來源建好，這個機制叫
 
 **D-3 建第一個 panel：佇列堆積數**
 
-1. 左側 **Dashboards → New → New dashboard**，加入一個視覺化（**Add visualization**），資料來源選 Prometheus
-2. 下方查詢區右側把 **Builder** 切成 **Code**，貼上：
+1. 左側 **Dashboards → New → New dashboard**，在右側的 **Add** 區按 **Panel**，畫面上出現一個空的 panel，按裡面的 **Configure visualization** 進入編輯畫面
+2. 下方查詢區的資料來源已經是 Prometheus。把 **Builder** 切成 **Code**，貼上：
 
    ```promql
    rabbitmq_detailed_queue_messages_ready{queue=~"twse|tpex"}
    ```
 
-3. 展開查詢下方的 **Options**，**Legend** 選 Custom，填 `{{queue}}`，圖例就只顯示佇列名稱
-4. 右側 **Title** 填 `佇列堆積數`
-5. 儲存，Dashboard 命名為 `我的爬蟲監控`
+3. 按 **Run queries**，右側 **Suggestions** 列出適合這份資料的圖，選 **Time series**
+4. 展開查詢下方的 **Options**，**Legend** 選 Custom，填 `{{queue}}`，圖例就只顯示佇列名稱
+5. 右側 **Panel options** 的 **Title** 填 `佇列堆積數`
+6. 按右上角 **Save**，Dashboard 命名為 `我的爬蟲監控`
+
+> Grafana 每次改版，按鈕的位置與名稱會調整。本章依 compose 檔指定的 13.4 版撰寫；找不到按鈕時，先確認版本是否相同。
 
 右上角把時間範圍設成 **Last 15 minutes**，自動更新設成 **15s**，再送一次任務：
 
@@ -459,7 +466,9 @@ uv run crawler/producer_monitoring_demo.py 60
 
 > ✅ `twse` 的線上升後回到 0，`tpex` 維持在 0。
 >
-> 線可能下降得比你預期的快。worker 會一次預先領走多個任務（Celery 預設是併發數的四倍），領走的訊息從 Ready 變成 Unacked。所以 **Ready 是 0 不代表做完了**，只代表都有人領了。這跟第 7 章讀 Ready／Unacked 的方法相同。
+> 下降的速度依電腦的 CPU 數而定：worker 的併發數預設等於 CPU 數，CPU 越少，同時執行的任務越少，線下降得越慢。
+>
+> 另外，worker 會一次預先領走多個任務（Celery 預設是併發數的四倍），領走的訊息從 Ready 變成 Unacked。所以 **Ready 是 0 不代表做完了**，只代表都有人領了。這跟第 7 章讀 Ready／Unacked 的方法相同。
 
 **D-4 再加三個 panel**
 
@@ -490,7 +499,7 @@ uv run crawler/producer_monitoring_demo.py 60
 
 **D-6 使用社群做好的 Dashboard**
 
-[Grafana 官網](https://grafana.com/grafana/dashboards/)有大量別人分享的 Dashboard，用 ID 匯入：**Dashboards → New → Import**，輸入 ID，按 Load，資料來源選 Prometheus。
+[Grafana 官網](https://grafana.com/grafana/dashboards/)有大量別人分享的 Dashboard，用 ID 匯入：**Dashboards → New → Import dashboard**，輸入 ID，按 Load，資料來源選 Prometheus。
 
 | ID | 名稱 | 內容 | 需要的 job |
 |----|------|------|-----------|
@@ -523,12 +532,12 @@ uv run crawler/producer_monitoring_demo.py 60
    sum by (queue) (rabbitmq_detailed_queue_messages_ready{queue=~"twse|tpex"})
    ```
 
-   條件設成 **WHEN** Last **IS ABOVE** `20`，按 **Preview** 確認兩條佇列都是 Normal
-3. **資料夾**：新增 `爬蟲系統`
-4. **評估行為**：新增 evaluation group `queue`，interval 填 `30s`；**pending period** 選 `1m`
-5. **通知**：contact point 選預設的 `grafana-default-email`。沒有設定寄信伺服器，所以不會真的寄出，狀態仍然會變化
+   **Alert condition** 設成 **WHEN QUERY IS ABOVE** `20`，按 **Preview alert rule condition**，確認兩條佇列都是 Normal
+3. **資料夾**：按 **New folder**，新增 `爬蟲系統`。要先選好資料夾，下一步的按鈕才能按
+4. **評估行為**：按 **New evaluation group**，名稱 `queue`，interval 選 `30s`；**pending period** 選 `1m`
+5. **通知**：**Contact point** 選預設的 `empty`。它沒有設定任何通知管道，所以不會送出訊息，狀態仍然會變化
 6. **Summary** 填 `{{ $labels.queue }} 佇列堆積，檢查 worker 是否正常`
-7. 儲存
+7. 按 **Save**
 
 一條規則會替每條佇列各自判斷：`twse` 觸發時，`tpex` 仍然是 Normal。這是 `sum by (queue)` 保留了標籤的結果。
 
@@ -553,14 +562,18 @@ uv run crawler/producer_monitoring_demo.py 60
 docker start crawler_twse
 ```
 
-堆積數下降到 20 以下之後，告警回到 Normal。整段過程留在圖上：什麼時候開始堆積、堆了多少、花多久消化完，之後都查得到。
+堆積數下降到 20 以下之後，告警回到 Normal。
+
+> CPU 少的電腦，worker 正常運作時消化 60 個任務也可能超過 1 分鐘，告警同樣會觸發。這表示門檻對這台電腦太低。門檻與持續時間要依平常的量調整：先在圖上看正常的一批任務要多久消化完，持續時間設得比它長。
+
+整段過程留在圖上：什麼時候開始堆積、堆了多少、花多久消化完，之後都查得到。
 
 這跟第 13 章練習 3 的故障演練是同一件事。那時是你去查出症狀；現在是系統告訴你。
 
 **E-5（選做）通知送到 Discord**
 
 1. Discord 開一個測試用的伺服器或頻道：**編輯頻道 → 整合 → Webhook → 新增 Webhook → 複製網址**
-2. Grafana **Alerting → Contact points → Create contact point**，名稱 `discord`，**Integration** 選 Discord，貼上網址
+2. Grafana **Alerting → Notification configuration**，在 **Contact points** 分頁按 **New contact point**，名稱 `discord`，**Integration** 選 Discord，貼上網址
 3. 按 **Test** 送一則測試訊息，頻道收到後儲存
 4. 回到 `佇列堆積` 規則，把 contact point 改成 `discord`
 5. 重做 E-3、E-4，頻道會收到兩則：一則 Firing、一則 Resolved
@@ -579,9 +592,11 @@ docker start crawler_twse
 | 佇列持續堆積 | E-2 的查詢 | 依平常的量決定 | 告警 |
 | 監控對象拿不到 | `up` | 小於 1，持續 2 分鐘 | 告警。可能是服務停了 |
 | 磁碟快滿 | Part C 的磁碟查詢 | 大於 85 | 告警。滿了之後 MySQL 無法寫入 |
-| 任務失敗變多 | `sum(increase(flower_events_total{type="task-failed"}[15m]))` | 依平常的量決定 | 告警 |
+| 任務失敗變多 | `sum(increase(flower_events_total{type="task-failed"}[15m])) or vector(0)` | 依平常的量決定 | 告警 |
 | CPU 很高 | Part C 的 CPU 查詢 | — | 畫圖。爬蟲忙的時候 CPU 高是正常的 |
 | 單一任務重試 | `type="task-retried"` | — | 畫圖。retry 就是設計來處理偶發失敗的 |
+
+`or vector(0)` 的作用是補 0：還沒有任何任務失敗過時，這個指標不存在，查詢會是空的，補上之後結果是 0。
 
 **查不到資料，不等於沒有問題。** RabbitMQ 整個停掉時，佇列的數字會消失，「大於 20」這個條件不會成立。Grafana 對這種情況有另一個狀態 **No Data**，在規則的 **Configure no data and error handling** 設定。同時配一條 `up` 小於 1 的規則，兩邊互補。
 
@@ -735,6 +750,7 @@ Flower 是收到 worker 送出的「離線」事件後，才把數字改成 0。
 | `rate()` 的圖是空的 | 時間範圍太短，或資料才收了不到兩次 | 改用 `[2m]`，等一分鐘 |
 | 第一次失敗沒有算進 `increase()` | 這條時間序列第一次出現時值就是 1，沒有「之前」可以比較 | 正常。第二次起會計入 |
 | Grafana 的 panel 顯示 No data | 查詢寫錯，或時間範圍內沒有資料 | 把同一句查詢貼到 Prometheus 執行。那邊有資料，問題就在 Grafana 的時間範圍或資料來源 |
+| Grafana 的頁面一直停在 Loading | Docker 的記憶體不足 | 用 `docker stats` 看各容器用量，調高 Docker 的記憶體；或先 `docker stop cadvisor`，只是少了容器層的圖 |
 | Grafana 連不上 Prometheus | `url` 寫成 `localhost:9090` | 改成 `http://prometheus:9090` |
 | 改了 `prometheus.yml` 沒有生效 | Prometheus 不會自動重讀設定檔 | `docker compose -f docker-compose-monitoring.yml restart prometheus` |
 | Prometheus 一直重啟 | 設定檔格式錯誤，通常是縮排 | `docker logs prometheus` 會指出行數 |
