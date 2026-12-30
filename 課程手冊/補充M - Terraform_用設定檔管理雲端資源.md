@@ -673,6 +673,7 @@ plan 會列出一項修改，把 port 改回設定檔的內容；沒有細看就
 |------|------|------|
 | macOS 安裝時出現 `Your Command Line Tools are below the minimum supported version` | Xcode Command Line Tools 版本太舊，Homebrew 不繼續安裝 | 「系統設定 → 一般 → 軟體更新」更新 Command Line Tools，再執行一次 `brew install` |
 | `could not find default credentials` | 沒做 A-2 的登入 | `gcloud auth application-default login` |
+| `apply` 時 403，提示沒有 `bigquery.datasets.create` 權限 | A-2 在瀏覽器選到別的 Google 帳號；`plan` 不檢查建立權限，所以到 `apply` 才失敗 | 重跑 `gcloud auth application-default login`，選課程專案的帳號 |
 | 403，提示缺少 `compute.` 開頭的權限 | `GOOGLE_APPLICATION_CREDENTIALS` 指向第 15 章的服務帳戶金鑰 | `unset GOOGLE_APPLICATION_CREDENTIALS` 後重跑 |
 | 403，提示 API 沒有啟用 | 這個專案沒啟用 Compute Engine API | `gcloud services enable compute.googleapis.com`，等一分鐘再跑 |
 | 建 VM 或防火牆時提示 `requires billing to be enabled` | 專案沒有連結帳單帳戶，或帳單已停用 | Console 的「帳單」頁面連結帳單帳戶，等幾分鐘再跑 |
