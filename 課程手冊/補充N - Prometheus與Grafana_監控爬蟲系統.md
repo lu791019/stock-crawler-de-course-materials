@@ -55,6 +55,60 @@
 
 三者並存，不互相取代。Grafana 告訴你「失敗變多了」，接著還是回到 Flower 看是哪個任務、什麼錯誤。
 
+### Prometheus 是什麼
+
+Prometheus 是開源的監控系統，2012 年起由 SoundCloud 的工程師開發，2016 年加入 CNCF（Cloud Native Computing Foundation，管理 Kubernetes 的基金會），是繼 Kubernetes 之後的第二個專案。Docker 與 Kubernetes 環境的監控大多採用它，許多軟體也直接內建它的格式，本章的 RabbitMQ 與 Flower 就是。
+
+它一個程式做三件事：**定時收數字、存起來、提供查詢**。
+
+| 組成 | 作用 | 本章 |
+|------|------|------|
+| Prometheus Server | 收集、儲存、回答查詢 | 使用 |
+| TSDB（時間序列資料庫） | 內建的儲存，專門存「時間＋數值」 | 使用，不用另外安裝 |
+| PromQL | 查詢語言 | Part C |
+| Exporter | 替不支援的系統提供數字 | node-exporter、cAdvisor |
+| Alertmanager | 告警的分組、去重複、發送 | 不使用，改用 Grafana 的告警 |
+| Pushgateway | 給執行完就結束的短程式暫存數字 | 不使用 |
+
+為什麼不把這些數字存進 MySQL？兩者的用途不同：
+
+| | MySQL | Prometheus |
+|---|---|---|
+| 存什麼 | 一筆筆要精確保存的紀錄 | 每隔幾秒一個的數值 |
+| 會修改舊資料嗎 | 會 | 不會，只往後加，過期刪除 |
+| 典型查詢 | 2330 在 6 月 3 日的收盤價 | 過去一小時每分鐘的變化速度 |
+| 能接受漏掉一筆嗎 | 不能 | 可以，趨勢仍然正確 |
+
+所以 Prometheus **不適合**拿來計費、對帳或存股價，也不存 log。log 要另外用 Loki 或 Elasticsearch 這類工具。
+
+### Grafana 是什麼
+
+Grafana 是開源的視覺化平台，2014 年推出，由 Grafana Labs 維護。它**本身不存監控數字**，每次打開畫面都是即時去資料來源查詢再畫圖。
+
+| 功能 | 說明 | 本章 |
+|------|------|------|
+| Data source | 要查詢的對象。除了 Prometheus，也能接 MySQL、BigQuery、Loki、Cloud Monitoring | D-2 |
+| Panel | 一張圖，由一或多個查詢組成 | D-3 |
+| Dashboard | 一頁多個 panel，共用時間範圍 | D-4 |
+| Alerting | 定時執行查詢，符合條件就通知 | Part E |
+| Provisioning | 用檔案設定以上項目，可以進 git | D-2、D-5 |
+
+Prometheus 自己也有查詢頁面，差別是它一次看一個查詢，適合測試語法；Grafana 可以把多張圖排在一起、保存、分享、設告警。
+
+### 為什麼常一起用，還有哪些選擇
+
+兩者分工清楚：Prometheus 收與存，Grafana 看與通知。它們是各自獨立的專案，可以單獨替換。
+
+| 方案 | 特點 | 適合 |
+|------|------|------|
+| **Prometheus＋Grafana** | 開源、可以監控任何提供數字的服務，要自己維護 | 自架系統、容器環境 |
+| **Cloud Monitoring、CloudWatch** | 雲端平台內建，機器層免安裝 | 系統都在同一個雲端平台 |
+| **Datadog、New Relic** | 付費服務，指標、log、追蹤整合在一起 | 有預算、不想維護監控系統的公司 |
+| **Zabbix** | 歷史較久，以主機與網路設備為主 | 機房、傳統主機環境 |
+| **Netdata** | 安裝後立即有單機的詳細圖表 | 快速查看單一主機 |
+
+> 監控領域常把資料分成三類：**metrics**（數字，本章）、**logs**（文字紀錄）、**traces**（一個請求經過哪些服務）。數字用來發現有問題，log 用來查原因，trace 用來找出慢在哪一段。
+
 ### Prometheus 怎麼收數字：Pull 模型
 
 服務不會把數字送給 Prometheus，而是 Prometheus 定時去各個服務**拿**：
