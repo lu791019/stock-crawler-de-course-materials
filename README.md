@@ -80,13 +80,15 @@ stock-crawler/
 │   └── upload_*.py 等                    # 各種資料上傳輔助腳本（教學用）
 ├── docker-compose-local.yml              # 整合版：一鍵啟動基礎服務（推薦日常使用）
 ├── docker-compose-all.yml                # 全服務整合版：13 個服務一次啟動（含 Airflow + Metabase）
+├── docker-compose-monitoring.yml         # 監控：Prometheus + Grafana（補充N）
+├── monitoring/                           # Prometheus 設定、Grafana 資料來源與 Dashboard（補充N）
 ├── compose-advanced/                     # 進階：拆開的 compose（network 版、--scale 用）
 ├── api/                                  # FastAPI：MySQL 資料的 REST 出口（補充E）
 ├── tests/                                # pytest 測試：單元 + 整合（補充F）
 ├── airflow/                              # Airflow：Dockerfile、compose、DAGs、README
 ├── metabase/                             # Metabase：compose、README
 ├── example/                              # SQL 範例、mock 資料、pandas 練習、獨立爬蟲範例
-├── 課程手冊/                              # 完整課程手冊（17 章 + 補充A~K）
+├── 課程手冊/                              # 完整課程手冊（17 章 + 補充A~N）
 ├── Dockerfile                            # Worker 容器化（Ubuntu + uv）
 ├── pyproject.toml / uv.lock              # Python 依賴管理
 └── README.md
@@ -150,6 +152,8 @@ stock-crawler/
 | 補充I | CI 與 CD：GitHub Actions 從自動測試到自動部署 | 手冊17 與補充H 之後 | `.github/workflows/ci.yml`、`api/Dockerfile` |
 | 補充J | 從一支爬蟲到分散式：六步拆解（整條架構的演進脈絡）| 全課程之後回顧，或開課前導覽 | `example/evolution/` |
 | 補充K | BigQuery 深入：三個亮點實驗（欄式掃描量／Time Travel／BQML）、Studio 六項功能、五個強項對照 MySQL | 手冊15 之後（連線那節要等手冊16）| `bq` CLI、BigQuery Studio |
+| 補充M | Terraform：用設定檔管理雲端資源（plan／apply／destroy、state、設定飄移、對照第 14 章的 gcloud 指令）| 手冊14-15 之後 | `gcp/terraform/` |
+| 補充N | Prometheus 與 Grafana：監控爬蟲系統（Pull 模型、PromQL、Dashboard、佇列堆積告警） | 手冊07、13 之後 | `docker-compose-monitoring.yml`、`monitoring/` |
 
 ---
 
@@ -299,6 +303,8 @@ docker compose -f docker-compose-all.yml down
 | phpMyAdmin | http://localhost:8080 | root / 1234 | local / advanced / all |
 | Airflow | http://localhost:8080（單獨跑）/ **8081**（all 版）| admin / admin | airflow / all |
 | Metabase | http://localhost:3000 | 首次自設 | metabase / all |
+| Prometheus | http://localhost:9090 | （無）| monitoring |
+| Grafana | http://localhost:3001 | admin / admin | monitoring |
 
 > ⚠️ Airflow 單獨跑（`airflow/docker-compose-airflow.yml`）用 8080，會跟 phpMyAdmin 撞——擇一啟動。`docker-compose-all.yml` 已把 Airflow 改到 8081，無衝突。
 

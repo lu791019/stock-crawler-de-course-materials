@@ -40,7 +40,7 @@
 | **Looker Studio** | Google 免費雲端 | 接 GA、BigQuery 特別順 | 免費 |
 | **Grafana** | 監控/時序起家 | 主要用於系統監控指標（metrics）儀表板，非業務報表 | 開源 |
 
-選型參考：教學與中小團隊自架 → Metabase；企業微軟生態 → Power BI；純 SQL 人 → Redash / Superset；看系統監控 → Grafana。本課選 Metabase：開源、單一容器即可啟動、query builder 入門成本最低。
+選型參考：教學與中小團隊自架 → Metabase；企業微軟生態 → Power BI；純 SQL 人 → Redash / Superset；看系統監控 → Grafana（作法見補充N）。本課選 Metabase：開源、單一容器即可啟動、query builder 入門成本最低。
 
 **Metabase 是什麼**：
 
