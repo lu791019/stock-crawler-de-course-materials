@@ -295,6 +295,13 @@ terraform apply
 
 設定檔與現況一致，所以沒有事情要做。這就是宣告式與指令式的差別。
 
+> **專案沒有啟用帳單時，這一步會得到 403 `billingNotEnabled`。** BigQuery 會替這類專案的資料集加上 60 天的資料表到期時間，設定檔裡沒有寫，Terraform 就會嘗試移除它，而 BigQuery 不允許。處理方式有兩種：到 Console 的「帳單」頁面連結帳單帳戶（Part E 的 VM 也需要）；或在每個 `google_bigquery_dataset` 區塊補上這兩行，把現況寫進設定檔：
+>
+> ```hcl
+>   default_table_expiration_ms     = 5184000000 # 60 天
+>   default_partition_expiration_ms = 5184000000
+> ```
+
 ### Part C：修改，以及有人繞過 Terraform 改了設定
 
 **C-1 改設定檔**
@@ -677,6 +684,7 @@ plan 會列出一項修改，把 port 改回設定檔的內容；沒有細看就
 | 403，提示缺少 `compute.` 開頭的權限 | `GOOGLE_APPLICATION_CREDENTIALS` 指向第 15 章的服務帳戶金鑰 | `unset GOOGLE_APPLICATION_CREDENTIALS` 後重跑 |
 | 403，提示 API 沒有啟用 | 這個專案沒啟用 Compute Engine API | `gcloud services enable compute.googleapis.com`，等一分鐘再跑 |
 | 建 VM 或防火牆時提示 `requires billing to be enabled` | 專案沒有連結帳單帳戶，或帳單已停用 | Console 的「帳單」頁面連結帳單帳戶，等幾分鐘再跑 |
+| 修改資料集時 403 `billingNotEnabled`，提示 `default table expiration time must be less than 60 days` | 專案沒有啟用帳單，BigQuery 自動加上的到期時間與設定檔不一致 | 連結帳單帳戶，或照 B-6 補上兩行到期時間 |
 | 409 `Already Exists` | 雲端上已有同名資源，但 state 沒有記錄 | 換名稱，或照〈補充〉用 `import` 登記 |
 | `Instance cannot be destroyed` | 資源設了 `prevent_destroy` | 確定要刪，先拿掉 `lifecycle` 區塊再執行 |
 | 執行後要求輸入 `var.project_id` | 沒有 `terraform.tfvars`，或檔名不同 | 補上檔案；其他檔名要加 `-var-file` |
