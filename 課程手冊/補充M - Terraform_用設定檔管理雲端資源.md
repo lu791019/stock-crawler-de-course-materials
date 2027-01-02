@@ -128,6 +128,18 @@ resource "google_bigquery_dataset" "lab" {
 
 代號與雲端名稱是兩回事：Console 上看到的是 `tf_lab`，設定檔裡引用它寫 `google_bigquery_dataset.lab`。
 
+區塊裡可以再放區塊，叫做**巢狀區塊**，用來把同一組參數收在一起。Part E 的 VM 會用到，開機磁碟的設定就是兩層：
+
+```hcl
+  boot_disk {
+    initialize_params {
+      size = 20
+    }
+  }
+```
+
+分辨方式是看有沒有等號：`size = 20` 是參數，`boot_disk { ... }` 是區塊，名稱與大括號之間不加 `=`。哪些名稱是參數、哪些是區塊，由 provider 定義，文件頁面會標示。
+
 ## 一步一步
 
 > 本章的資源全部以 `tf_lab`／`tf-lab` 開頭，不會動到前面章節的 VM 與資料集。完成版在 repo 的 `gcp/terraform/`，卡住時可以對照。
@@ -398,6 +410,15 @@ variable "machine_type" {
   default     = "e2-small"
 }
 ```
+
+`machine_type` 比 `my_ip` 多了一行 `default`，差別在要不要填值：
+
+| 變數 | 有沒有 `default` | `terraform.tfvars` 沒寫時 |
+|------|-----------------|--------------------------|
+| `my_ip` | 沒有 | 必填，執行時會停下來要求輸入 |
+| `machine_type` | 有 | 使用預設值 `e2-small` |
+
+每個人都不同的值不設預設值，多數人用同一個的才設。要換機型時，在 `terraform.tfvars` 加一行 `machine_type = "e2-medium"` 就會蓋過預設值。
 
 `terraform.tfvars` 加一行，IP 用 `curl -4 ifconfig.me` 查：
 
@@ -704,6 +725,7 @@ plan 會列出一項修改，把 port 改回設定檔的內容；沒有細看就
 ## 延伸閱讀
 
 - [Terraform 官方教學：Google Cloud 入門](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started)
+- [Terraform 官方教學：設定檔語法](https://developer.hashicorp.com/terraform/tutorials/configuration-language)：變數、輸出、函式與條件式的寫法
 - [Google Provider 文件](https://registry.terraform.io/providers/hashicorp/google/latest/docs)：查每種資源的參數
 - [iT 邦幫忙 Day23：Terraform 基礎介紹](https://ithelp.ithome.com.tw/articles/10394591)（boicelu）：用 AWS VPC 說明同一套觀念，同系列 Day24 起談專案架構
 
